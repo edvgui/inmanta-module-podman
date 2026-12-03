@@ -2,6 +2,7 @@
 
 ## v1.14.4 - ?
 
+- Fix `podman::ImageFromRegistry` failing (`TypeError: 'NoneType' object is not iterable`) on every deployment after the first one when the registry holds a single image rather than a manifest list (e.g. an image pushed without buildx).  The registry doesn't give its digest then: the image is pulled again, and only reported as updated if its digest changed
 
 ## v1.14.3 - 2026-11-26
 
