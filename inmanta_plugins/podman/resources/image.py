@@ -88,7 +88,12 @@ class ImageHandler(
         self,
         ctx: inmanta.agent.handler.HandlerContext,
         resource: IR,
-    ) -> dict:
+    ) -> dict | None:
+        """
+        Get the manifest of the image in the registry matching the platform of
+        the host, or None when the registry holds a single image rather than a
+        manifest list: podman then doesn't show its digest.
+        """
         # Run the inspect command on the remote host
         command = ["podman", "manifest", "inspect", resource.name]
         stdout, stderr, ret = self.run_command(
@@ -112,9 +117,18 @@ class ImageHandler(
             )
             raise RuntimeError("Failed to inspect image")
 
+        manifests = json.loads(stdout)
+        if manifests.get("manifests") is None:
+            # A single image (e.g. pushed without buildx): the output is its
+            # manifest, which doesn't hold its own digest
+            ctx.debug(
+                "The image %(image)s is a single image, not a manifest list",
+                image=resource.name,
+            )
+            return None
+
         # Filter all manifest to keep only the one matching our platform
         os, arch = self.get_platform(ctx, resource)
-        manifests = json.loads(stdout)
         for manifest in manifests["manifests"]:
             match manifest:
                 case {
@@ -334,8 +348,13 @@ class ImageFromRegistryHandler(ImageHandler[ImageFromRegistryResource]):
             # If we have an image locally, but we don't have any desired digest
             # then we verify with the remote registry if the digest we have is
             # accurate.
-            desired = desired.clone()
-            desired.digest = self.inspect_remote_image(ctx, desired)["digest"]
+            remote = self.inspect_remote_image(ctx, desired)
+            if remote is not None:
+                desired = desired.clone()
+                desired.digest = remote["digest"]
+            # Otherwise the digest of the image in the registry is unknown:
+            # the diff then always holds the digest, the update pulls the
+            # image and only reports an update if its digest changed.
 
         return super().calculate_diff(ctx, current, desired)
 
