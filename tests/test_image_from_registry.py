@@ -137,3 +137,41 @@ def test_deploy(project: Project) -> None:
         res.discovered_resource_id for res in result.discovered_resources
     ]
     assert image_resource_id not in discovered_resources
+
+
+def test_single_image(project: Project) -> None:
+    # An image pushed as a single image rather than a manifest list: the
+    # registry gives no digest to compare with, the handler pulls it again
+    # and only reports an update if it changed
+    model = """
+        import podman
+        import std
+        import mitogen
+
+
+        host = std::Host(
+            name="localhost",
+            remote_agent=true,
+            ip="127.0.0.1",
+            os=std::linux,
+            via=mitogen::Local(),
+        )
+
+        podman::ImageFromRegistry(
+            host=host,
+            # A frozen tag, pushed as a single image (no manifest list)
+            name="docker.io/amd64/busybox:1.31",
+        )
+    """
+
+    project.compile(model, no_dedent=False)
+
+    # The first deployment pulls the image
+    project.deploy_resource("podman::ImageFromRegistry")
+
+    # The registry gives no digest to compare with, so a dryrun always shows
+    # one, but pulling the image again doesn't bring any change
+    assert project.dryrun_resource("podman::ImageFromRegistry")
+    project.deploy_resource(
+        "podman::ImageFromRegistry", change=inmanta.const.Change.nochange
+    )
