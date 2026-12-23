@@ -91,6 +91,12 @@ entity SystemdService extends SystemdUnitABC:
         provided streams, and starts the service when receiving incoming traffic.
         The streams defined will be automatically available to the container running in
         the service.
+    :attr timer_options: Any other option of the [Timer] section of the timer unit, as a dict of
+        attributes of files::systemd_unit::Timer, e.g. {"persistent": true}.  Only used when
+        on_calendar is set, on_calendar and unit can't be set again.
+    :attr socket_options: Any other option of the [Socket] section of the socket unit, as a dict
+        of attributes of files::systemd_unit::Socket, e.g. {"socket_mode": "0660"}.  Only used
+        when listen_stream is set, listen_stream and service can't be set again.
     :attr systemd_unit_dir: The directory in which the unit should be created.
     :attr systemd_container_dir: The directory in which the quadlet file should be created.
     :attr systemctl_command: The systemctl command to run for this service, defaults to
@@ -121,6 +127,8 @@ entity SystemdService extends SystemdUnitABC:
     string? on_calendar = null
     string[]? on_failure = null
     string[]? listen_stream = null
+    dict timer_options = {}
+    dict socket_options = {}
     string systemd_unit_dir = "/etc/systemd/system"
     string? systemd_container_dir = null
     string[] systemctl_command = ["systemctl"]

@@ -166,6 +166,7 @@ implementation service_timer for SystemdService:
             timer=Timer(
                 on_calendar=self.on_calendar,
                 unit=self.service_name,
+                **self.timer_options,
             ),
             install=Install(
                 wanted_by=["timers.target"],
@@ -207,6 +208,7 @@ implementation service_socket for SystemdService:
             socket=Socket(
                 listen_stream=self.listen_stream,
                 service=self.service_name,
+                **self.socket_options,
             ),
             install=Install(
                 wanted_by=["sockets.target"],
