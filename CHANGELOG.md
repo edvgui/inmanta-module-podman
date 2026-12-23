@@ -1,7 +1,8 @@
 # Changelog
 
-## v1.14.4 - ?
+## v1.15.0 - ?
 
+- Add `podman::services::SystemdService.timer_options` and `socket_options`, to set any other option of the timer and socket units, e.g. `timer_options={"persistent": true}` to catch up on a run missed while the host was off
 - Fix `podman::ImageFromRegistry` failing (`TypeError: 'NoneType' object is not iterable`) on every deployment after the first one when the registry holds a single image rather than a manifest list (e.g. an image pushed without buildx).  The registry doesn't give its digest then: the image is pulled again, and only reported as updated if its digest changed
 
 ## v1.14.3 - 2026-11-26
