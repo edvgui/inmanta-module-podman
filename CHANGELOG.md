@@ -2,6 +2,7 @@
 
 ## v1.15.1 - ?
 
+- Fix quadlet pods, whose service didn't have the name their timer and containers refer to: `pod-<name>-pod.service` is now `pod-<name>.service` (requires podman >= 5.3); quadlet pods are redeployed once
 - Fix quadlet containers and pods with an `on_calendar` also running at every boot; the unit files of all periodic containers and pods are redeployed once
 
 ## v1.15.0 - 2026-12-28
