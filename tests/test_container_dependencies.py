@@ -347,6 +347,32 @@ def test_wanted_by(project: Project) -> None:
         assert "Requires=mnt-backups.mount" not in content
 
 
+def test_on_calendar_not_wanted_by_default_target(project: Project) -> None:
+    """
+    A calendar-triggered container is only started by its timer, not at boot by
+    default.target: quadlet applies the ``[Install]`` section by itself.  The
+    units explicitly given in wanted_by still pull it in.
+    """
+    for quadlet in [False, True]:
+        project.compile(build_model(quadlet=quadlet), no_dedent=False)
+        content = _dependent_unit_content(project, quadlet=quadlet)
+        assert "WantedBy=default.target" in content
+
+        project.compile(
+            build_model(quadlet=quadlet, on_calendar="daily"), no_dedent=False
+        )
+        content = _dependent_unit_content(project, quadlet=quadlet)
+        assert "WantedBy=" not in content
+
+        project.compile(
+            build_model(quadlet=quadlet, on_calendar="daily", bound=True),
+            no_dedent=False,
+        )
+        content = _dependent_unit_content(project, quadlet=quadlet)
+        assert "WantedBy=default.target" not in content
+        assert "WantedBy=container-postgresql-server.service" in content
+
+
 def test_bound_to_in_service_unit(project: Project) -> None:
     """
     A container bound to another one references it with both a ``BindsTo=``

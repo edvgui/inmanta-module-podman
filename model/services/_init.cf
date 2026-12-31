@@ -188,11 +188,12 @@ timer activates the service.
 
 SystemdContainer.wanted_by [0:] -- SystemdUnitABC
 """
-Other systemd units that pull this container in, on top of default.target:
-each one is added to the ``WantedBy=`` entry of the container unit file, so
-that the container is started whenever that unit becomes active (e.g. a mount
-the container needs, an UnmanagedSystemdUnit).  This doesn't make the
-container depend on them, see dependencies for that.
+Other systemd units that pull this container in, on top of default.target, or
+of its timer when on_calendar is set: each one is added to the ``WantedBy=``
+entry of the container unit file, so that the container is started whenever
+that unit becomes active (e.g. a mount the container needs, an
+UnmanagedSystemdUnit).  This doesn't make the container depend on them, see
+dependencies for that.
 """
 
 SystemdContainer.bound_to [0:] -- SystemdUnitABC

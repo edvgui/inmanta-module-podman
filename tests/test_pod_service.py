@@ -221,6 +221,25 @@ def test_all_options_in_quadlet(project: Project) -> None:
     assert not missing, f"missing tokens in unit file: {missing}\ncontent:\n{content}"
 
 
+def test_on_calendar_not_wanted_by_default_target(project: Project) -> None:
+    """
+    A calendar-triggered pod is only started by its timer, not at boot by
+    default.target: quadlet applies the ``[Install]`` section by itself.
+    """
+    for quadlet, path in [
+        (False, "/tmp/systemd/user/pod-inmanta-orchestrator.service"),
+        (True, "/tmp/containers/systemd/pod-inmanta-orchestrator.pod"),
+    ]:
+        for on_calendar in [None, "daily"]:
+            test_model(project, on_calendar=on_calendar, quadlet=quadlet)
+            content = next(
+                r.content
+                for r in project.resources.values()
+                if getattr(r, "path", None) == path
+            )
+            assert ("WantedBy=default.target" in content) == (on_calendar is None)
+
+
 def test_deploy(project: Project) -> None:
     # Go over all the supported state, and make sure the resource can
     # be deployed

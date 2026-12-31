@@ -114,7 +114,7 @@ implementation unit_file for SystemdPod:
             type=self.on_calendar is defined ? "exec" : "forking",
         ),
         install=Install(
-            wanted_by=["default.target"],
+            wanted_by=self.on_calendar is defined ? [] : ["default.target"],
         ),
         send_event=true,
         purged=self.state == "removed",
@@ -167,7 +167,9 @@ implementation quadlet_file for SystemdPod:
             on_failure=self.on_failure,
         ),
         install=Install(
-            wanted_by=["default.target"],
+            # Quadlet applies this section by itself: a periodic pod would
+            # also run at boot, and not only when its timer elapses.
+            wanted_by=self.on_calendar is defined ? [] : ["default.target"],
         ),
         pod=self.pod,
         send_event=true,
