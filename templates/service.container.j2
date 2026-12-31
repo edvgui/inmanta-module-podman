@@ -75,7 +75,12 @@
 {{- "Notify" | files.systemd_unit.directive(container.notify) }}
 {{- "AutoUpdate" | files.systemd_unit.directive(container.auto_update) }}
 {%- if container.pod is defined %}
+{#- The quadlet file of a pod is named after its service -#}
+{%- if container.pod._systemd_service is defined %}
+{{- "Pod" | files.systemd_unit.directive(container.pod._systemd_service.service_name.removesuffix(".service") ~ ".pod") }}
+{%- else %}
 {{- "Pod" | files.systemd_unit.directive(container.pod.name ~ ".pod") }}
+{%- endif %}
 {%- endif %}
 {{- "StartWithPod" | files.systemd_unit.directive(container.start_with_pod) }}
 {%- for network in container.networks %}
