@@ -132,7 +132,10 @@ implementation unit_file for SystemdContainer:
             success_exit_status=self.success_exit_status,
         ),
         install=Install(
-            wanted_by=["default.target", [unit.service_name for unit in self.wanted_by]],
+            wanted_by=[
+                self.on_calendar is defined ? [] : ["default.target"],
+                [unit.service_name for unit in self.wanted_by],
+            ],
         ),
         send_event=true,
         purged=self.state == "removed",
@@ -203,7 +206,12 @@ implementation quadlet_file for SystemdContainer:
             on_failure=self.on_failure,
         ),
         install=Install(
-            wanted_by=["default.target", [unit.service_name for unit in self.wanted_by]],
+            # Quadlet applies this section by itself: a periodic container would
+            # also run at boot, and not only when its timer elapses.
+            wanted_by=[
+                self.on_calendar is defined ? [] : ["default.target"],
+                [unit.service_name for unit in self.wanted_by],
+            ],
         ),
         container=self.container,
         success_exit_status=self.success_exit_status,
