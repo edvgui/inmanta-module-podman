@@ -2,7 +2,7 @@
 
 ## v1.15.1 - ?
 
-- Fix quadlet containers and pods with an `on_calendar` also running at every boot, and not only when their timer elapses: they are not `WantedBy=default.target` anymore, which redeploys the unit files of all the periodic containers and pods once (set `timer_options={"persistent": true}` to catch up on a run missed while the host was off)
+- Fix quadlet containers and pods with an `on_calendar` also running at every boot; the unit files of all periodic containers and pods are redeployed once
 
 ## v1.15.0 - 2026-12-28
 
