@@ -16,9 +16,14 @@ limitations under the License.
 Contact: edvgui@gmail.com
 """
 
+import os
 import pathlib
+import subprocess
 
+import pytest
 from pytest_inmanta.plugin import Project, Result
+
+QUADLET_GENERATOR = pathlib.Path("/usr/libexec/podman/quadlet")
 
 
 def test_model(
@@ -300,3 +305,90 @@ def test_deploy_quadlet(project: Project) -> None:
             }
         )
         dry_run_result.assert_has_no_changes()
+
+
+@pytest.mark.parametrize(
+    ("name", "unit"),
+    [(None, "pod-my-pod"), ("custom.service", "custom")],
+)
+def test_quadlet_service_name(
+    project: Project, tmp_path: pathlib.Path, name: str | None, unit: str
+) -> None:
+    """
+    The service that quadlet generates for a pod has the name that its timer
+    and its containers refer to, and its containers join the pod.  A periodic
+    pod isn't started at boot, not even through its containers.
+    """
+    project.compile(
+        f"""
+        import podman
+        import podman::services
+        import mitogen
+        import std
+
+        host = std::Host(
+            name="localhost",
+            remote_agent=true,
+            ip="127.0.0.1",
+            os=std::linux,
+            via=mitogen::Local(),
+        )
+
+        pod = podman::Pod(host=host, name="my-pod")
+        container = podman::Container(
+            host=host,
+            name="my-app",
+            image="docker.io/library/alpine:latest",
+            pod=pod,
+        )
+
+        podman::services::SystemdPod(
+            pod=pod,
+            {f"name={name!r}," if name else ""}
+            state="configured",
+            on_calendar="daily",
+            systemd_unit_dir="/tmp/systemd/user",
+            systemd_container_dir="/tmp/containers/systemd",
+            systemctl_command=["systemctl", "--user"],
+            quadlet=true,
+        )
+        podman::services::SystemdContainer(
+            container=container,
+            state="configured",
+            systemd_unit_dir="/tmp/systemd/user",
+            systemd_container_dir="/tmp/containers/systemd",
+            systemctl_command=["systemctl", "--user"],
+            quadlet=true,
+        )
+        """,
+        no_dedent=False,
+    )
+
+    files = {
+        pathlib.Path(r.path).name: r.content
+        for r in project.resources.values()
+        if hasattr(r, "content")
+    }
+    container_lines = files["container-my-app.container"].splitlines()
+    assert f"ServiceName={unit}" in files[f"{unit}.pod"].splitlines()
+    assert f"Unit={unit}.service" in files[f"{unit}.timer"].splitlines()
+    assert f"Pod={unit}.pod" in container_lines
+    assert f"BindsTo={unit}.service" in container_lines
+
+    if not QUADLET_GENERATOR.exists():
+        pytest.skip("The quadlet generator is not installed")
+
+    quadlet_dir = tmp_path / "quadlet"
+    quadlet_dir.mkdir()
+    for file_name in [f"{unit}.pod", "container-my-app.container"]:
+        (quadlet_dir / file_name).write_text(files[file_name])
+    subprocess.run(
+        [str(QUADLET_GENERATOR), "-user", str(tmp_path / "units")],
+        env={**os.environ, "QUADLET_UNIT_DIRS": str(quadlet_dir)},
+        check=True,
+    )
+    assert {f.name for f in (tmp_path / "units").glob("*.service")} == {
+        f"{unit}.service",
+        "container-my-app.service",
+    }
+    assert not (tmp_path / "units/default.target.wants").exists()

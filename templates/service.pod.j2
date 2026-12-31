@@ -1,5 +1,9 @@
 [Pod]
 {{- "PodName" | files.systemd_unit.directive(pod.name) }}
+{#- By default quadlet appends -pod to the name of the file, nothing else refers to that name -#}
+{%- if pod._systemd_service is defined %}
+{{- "ServiceName" | files.systemd_unit.directive(pod._systemd_service.service_name.removesuffix(".service")) }}
+{%- endif %}
 {{- "HostName" | files.systemd_unit.directive(pod.hostname) }}
 {#- Index the dict instead of using items(), to get null values converted to none -#}
 {%- for k in pod.labels %}
