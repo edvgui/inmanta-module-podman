@@ -109,6 +109,9 @@ entity SystemdService extends SystemdUnitABC:
     :attr state: The desired execution state for this service.
     :attr enabled: Whether the systemd service should be enabled.
     :attr quadlet: Whether to generate a quadlet file instead of a systemd unit
+    :attr report_only: Only report what would change on the host, without changing anything,
+        e.g. to review the takeover of an existing service.  The directories are not part
+        of the service then.  Requires inmanta-core >= 18.
 
     :attr service_name: Attribute used internally to save the name of the top-level
         service to manage (inherited from SystemdUnitABC).
@@ -135,6 +138,7 @@ entity SystemdService extends SystemdUnitABC:
     service_state_t state
     bool enabled = true
     bool quadlet = false
+    bool report_only = false
 
     string timer_name
     string socket_name

@@ -55,7 +55,7 @@ implementation unit_file for SystemdPod:
 
     # Create the service unit for the pod
     self.unit = files::SystemdUnitFile(
-        path=files::path_join(self._systemd_config_dir.path, self.service_name),
+        path=files::path_join(self.systemd_unit_dir, self.service_name),
         permissions=644,
         owner=user,
         group=user,
@@ -118,10 +118,13 @@ implementation unit_file for SystemdPod:
         ),
         send_event=true,
         purged=self.state == "removed",
+        report_only=self.report_only,
         requires=self.requires,
         provides=self.provides,
     )
-    self.unit.requires += self._systemd_config_dir
+    if not self.report_only:
+        self.unit.requires += self._systemd_config_dir
+    end
     self.file_resources += self.unit
 end
 
@@ -140,10 +143,9 @@ implementation quadlet_file for SystemdPod:
     ]
 
     std::assert(self.systemd_container_dir != null, "The attribute systemd_container_dir must be set when quadlet is true.")
-    std::assert(self._container_config_dir is defined, "Compiler error, self._container_config_dir must be set.")
     self.unit = QuadletUnitFile(
         path=files::path_join(
-            self._container_config_dir.path,
+            self.systemd_container_dir,
             removesuffix(self.service_name, ".service") + ".pod",
         ),
         permissions=644,
@@ -174,10 +176,13 @@ implementation quadlet_file for SystemdPod:
         pod=self.pod,
         send_event=true,
         purged=self.state == "removed",
+        report_only=self.report_only,
         requires=self.requires,
         provides=self.provides,
     )
-    self.unit.requires += self._container_config_dir
+    if not self.report_only:
+        self.unit.requires += self._container_config_dir
+    end
     self.file_resources += self.unit
 end
 

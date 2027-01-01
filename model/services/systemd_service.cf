@@ -46,7 +46,7 @@ Relation containing all the configuration resources, these are the resources
 making sure that the service ready to be deployed.
 """
 
-SystemdService._systemd_config_dir [1] -- files::Directory
+SystemdService._systemd_config_dir [0:1] -- files::Directory
 SystemdService._container_config_dir [0:1] -- files::Directory
 
 
@@ -85,24 +85,12 @@ implementation service_configuration for SystemdService:
     user = self._resource.owner
     host = self._resource.host
 
-    # Make sure that the systemd directory exists
-    self._systemd_config_dir = files::Directory(
-        path=self.systemd_unit_dir,
-        permissions=755,
-        owner=user,
-        group=user,
-        create_parents=true,
-        host=host,
-        via=self._resource.via is defined ? self._resource.via : null,
-        send_event=true,
-        # requires=self.requires,  # We don't need this directory to be created after our requires
-        provides=self.provides,  # But we need to make sure it is created before our provides
-    )
-    self.file_resources += self._systemd_config_dir
-
-    if self.systemd_container_dir != null:
-        self._container_config_dir = files::Directory(
-            path=self.systemd_container_dir,
+    # The directories are shared with the other services of the host, which might
+    # not be in report only: don't manage them, the files report if they are missing
+    if not self.report_only:
+        # Make sure that the systemd directory exists
+        self._systemd_config_dir = files::Directory(
+            path=self.systemd_unit_dir,
             permissions=755,
             owner=user,
             group=user,
@@ -113,7 +101,23 @@ implementation service_configuration for SystemdService:
             # requires=self.requires,  # We don't need this directory to be created after our requires
             provides=self.provides,  # But we need to make sure it is created before our provides
         )
-        self.file_resources += self._container_config_dir
+        self.file_resources += self._systemd_config_dir
+
+        if self.systemd_container_dir != null:
+            self._container_config_dir = files::Directory(
+                path=self.systemd_container_dir,
+                permissions=755,
+                owner=user,
+                group=user,
+                create_parents=true,
+                host=host,
+                via=self._resource.via is defined ? self._resource.via : null,
+                send_event=true,
+                # requires=self.requires,  # We don't need this directory to be created after our requires
+                provides=self.provides,  # But we need to make sure it is created before our provides
+            )
+            self.file_resources += self._container_config_dir
+        end
     end
 
     # All file resources are configuration resources
@@ -148,7 +152,7 @@ implementation service_timer for SystemdService:
 
     if self.on_calendar is defined:
         self.timer = files::SystemdUnitFile(
-            path=files::path_join(self._systemd_config_dir.path, self.timer_name),
+            path=files::path_join(self.systemd_unit_dir, self.timer_name),
             permissions=644,
             owner=user,
             group=user,
@@ -173,10 +177,13 @@ implementation service_timer for SystemdService:
             ),
             send_event=true,
             purged=self.state == "removed",
+            report_only=self.report_only,
             requires=self.requires,
             provides=self.provides,
         )
-        self.timer.requires += self._systemd_config_dir
+        if not self.report_only:
+            self.timer.requires += self._systemd_config_dir
+        end
         self.file_resources += self.timer
     else:
         self.timer = null
@@ -193,7 +200,7 @@ implementation service_socket for SystemdService:
 
     if self.listen_stream is defined:
         self.socket = files::SystemdUnitFile(
-            path=files::path_join(self._systemd_config_dir.path, self.socket_name),
+            path=files::path_join(self.systemd_unit_dir, self.socket_name),
             permissions=644,
             owner=user,
             group=user,
@@ -215,10 +222,13 @@ implementation service_socket for SystemdService:
             ),
             send_event=true,
             purged=self.state == "removed",
+            report_only=self.report_only,
             requires=self.requires,
             provides=self.provides,
         )
-        self.socket.requires += self._systemd_config_dir
+        if not self.report_only:
+            self.socket.requires += self._systemd_config_dir
+        end
         self.file_resources += self.socket
     else:
         self.socket = null
@@ -251,6 +261,7 @@ implementation service_state for SystemdService:
                 : self.state == "stopped" ? false : null,
             restart_on_change=self.state == "restart",
             purged=self.state == "removed",
+            report_only=self.report_only,
             requires=self.requires,
             provides=self.provides,
         )
