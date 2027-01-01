@@ -171,7 +171,7 @@ implementation quadlet_file for SystemdPod:
         install=Install(
             # Quadlet applies this section by itself: a periodic pod would
             # also run at boot, and not only when its timer elapses.
-            wanted_by=self.on_calendar is defined ? [] : ["default.target"],
+            wanted_by=not self.enabled or self.on_calendar is defined ? [] : ["default.target"],
         ),
         pod=self.pod,
         send_event=true,
