@@ -433,3 +433,39 @@ def test_service_section_left_to_the_user(project: Project) -> None:
     assert "ExecStartPost=/usr/bin/true" in content
     assert content.count("[Service]") == 2
     assert content.rstrip().endswith("[Service]\nSuccessExitStatus=143")
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+@pytest.mark.parametrize(
+    "service",
+    [
+        "SystemdContainer(container=podman::Container(host=host, name='a', image='alpine')",
+        "SystemdPod(pod=podman::Pod(host=host, name='a')",
+    ],
+)
+def test_enabled(project: Project, service: str, enabled: bool) -> None:
+    """
+    Quadlet applies the install section by itself, a service that isn't enabled
+    must not be wanted by the default target.
+    """
+    project.compile(
+        f"""
+        import mitogen
+        import podman
+        import podman::services
+        import std
+
+        host = std::Host(name="localhost", os=std::linux, via=mitogen::Local())
+        podman::services::{service},
+            state="stopped",
+            enabled={str(enabled).lower()},
+            quadlet=true,
+            systemd_container_dir="/etc/containers/systemd",
+        )
+        """,
+        no_dedent=False,
+    )
+    (quadlet,) = [
+        r for r in project.resources.values() if "UnitFile" in r.id.entity_type
+    ]
+    assert ("WantedBy=default.target" in quadlet.content) is enabled
