@@ -16,6 +16,8 @@ limitations under the License.
 Contact: edvgui@gmail.com
 """
 
+import json
+
 import pytest
 from pytest_inmanta.plugin import Project
 
@@ -38,34 +40,44 @@ def model(services: str) -> str:
     """
 
 
-def container(name: str, options: str) -> str:
+def container(name: str, **options: object) -> str:
     return f"""
         podman::services::SystemdContainer(
             container=podman::Container(host=host, name="{name}", image="docker.io/library/alpine"),
             systemd_container_dir="/etc/containers/systemd",
-            {options},
+            **{json.dumps(options)},
+        )
+    """
+
+
+def pod(name: str, **options: object) -> str:
+    return f"""
+        podman::services::SystemdPod(
+            pod=podman::Pod(host=host, name="{name}"),
+            systemd_container_dir="/etc/containers/systemd",
+            **{json.dumps(options)},
+        )
+    """
+
+
+def auto_update(name: str, **options: object) -> str:
+    return f"""
+        podman::services::SystemdAutoUpdate(
+            auto_update=podman::AutoUpdate(host=host),
+            **{json.dumps(options)},
         )
     """
 
 
 SERVICES = {
-    "unit": container("a", "state='running'"),
-    "quadlet": container("a", "state='running', quadlet=true"),
-    "removed": container("a", "state='removed', quadlet=true"),
-    "timer": container("a", "state='running', on_calendar='daily'"),
-    "socket": container("a", "state='running', listen_stream=['8080']"),
-    "pod": "podman::services::SystemdPod(pod=podman::Pod(host=host, name='a'), state='running')",
-    "quadlet pod": """
-        podman::services::SystemdPod(
-            pod=podman::Pod(host=host, name='a'),
-            state='running',
-            quadlet=true,
-            systemd_container_dir='/etc/containers/systemd',
-        )
-    """,
-    "auto update": """
-        podman::services::SystemdAutoUpdate(auto_update=podman::AutoUpdate(host=host), state='running')
-    """,
+    "unit": (container, {"state": "running"}),
+    "quadlet": (container, {"state": "running", "quadlet": True}),
+    "removed": (container, {"state": "removed", "quadlet": True}),
+    "timer": (container, {"state": "running", "on_calendar": "daily"}),
+    "socket": (container, {"state": "running", "listen_stream": ["8080"]}),
+    "pod": (pod, {"state": "running"}),
+    "quadlet pod": (pod, {"state": "running", "quadlet": True}),
+    "auto update": (auto_update, {"state": "running"}),
 }
 
 
@@ -75,8 +87,10 @@ def test_report_only(project: Project, service: str, report_only: bool) -> None:
     """
     All the files and units of a service follow its report_only attribute.
     """
-    option = f"report_only={str(report_only).lower()}, state="
-    project.compile(model(SERVICES[service].replace("state=", option)), no_dedent=False)
+    create, options = SERVICES[service]
+    project.compile(
+        model(create("a", **options, report_only=report_only)), no_dedent=False
+    )
 
     resources = [
         r
@@ -95,8 +109,8 @@ def test_shared_directories(project: Project) -> None:
     """
     project.compile(
         model(
-            container("a", "state='running', quadlet=true, report_only=true")
-            + container("b", "state='running', quadlet=true")
+            container("a", state="running", quadlet=True, report_only=True)
+            + container("b", state="running", quadlet=True)
         ),
         no_dedent=False,
     )
