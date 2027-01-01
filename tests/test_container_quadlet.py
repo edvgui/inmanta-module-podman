@@ -465,7 +465,7 @@ def test_enabled(project: Project, service: str, enabled: bool) -> None:
         """,
         no_dedent=False,
     )
-    (quadlet,) = [
+    (quadlet,) = (
         r for r in project.resources.values() if "UnitFile" in r.id.entity_type
-    ]
+    )
     assert ("WantedBy=default.target" in quadlet.content) is enabled
