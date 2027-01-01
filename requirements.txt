@@ -1,4 +1,4 @@
-inmanta-module-std==9.0.2
+inmanta-module-std==10.0.0
 inmanta-module-files==2.14.1
 inmanta-module-mitogen==0.2.5
 inmanta-core==21.0.0
