@@ -53,7 +53,7 @@ implementation unit_file for SystemdAutoUpdate:
 
     # Create the service unit for the pod
     self.unit = files::SystemdUnitFile(
-        path=files::path_join(self._systemd_config_dir.path, self.service_name),
+        path=files::path_join(self.systemd_unit_dir, self.service_name),
         permissions=644,
         owner=user,
         group=user,
@@ -102,10 +102,13 @@ implementation unit_file for SystemdAutoUpdate:
         ),
         send_event=true,
         purged=self.state == "removed",
+        report_only=self.report_only,
         requires=self.requires,
         provides=self.provides,
     )
-    self.unit.requires += self._systemd_config_dir
+    if not self.report_only:
+        self.unit.requires += self._systemd_config_dir
+    end
     self.file_resources += self.unit
 end
 
